@@ -234,11 +234,11 @@ Each repository the account owns, except an archived repository or a fork, gets 
 | Area                  | What the run sets                                                                                                                                                                                                                                                                                                                                                        |
 | :-------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Features**          | Issues and pull requests on, open to collaborators only, the first time a run sets the repository up; an opening the owner makes by hand afterwards stays, and is noted. Wiki and projects on only where the repository uses them. Discussions always on: each repository runs its own forum, where its releases start their discussions                                 |
-| **Merging & commits** | Squash merges and merge commits with the pull request's title as their default message; no rebase merging; update branch, auto-merge, branch deletion and web sign-off on                                                                                                                                                                                                |
+| **Merging & commits** | Squash merges and merge commits with the pull request's title as their default message; no rebase merging and no update branch button, whose merge commit Conventional Commits refuses; auto-merge, branch deletion and web sign-off on                                                                                                                                  |
 | **Actions**           | Selected actions only, pinned by full commit SHA: GitHub's, the account's own, and each outside action and reusable workflow the default branch already runs. The workflow token reads only and never approves. Checks, runs, statuses, artifacts and logs kept for GitHub's default 90 days. On a public repository, every outside contributor's run waits for approval |
 | **Security**          | Dependabot alerts, which turn on the dependency graph, and security updates; release immutability. On a public repository, also private vulnerability reporting, secret scanning, push protection and CodeQL default setup, which waits for Actions to be on, or default setup off where the repository runs CodeQL from a workflow of its own                           |
 | **Labels**            | Every shared label, created where missing, and corrected where its name, color or description differs. A repository's own labels stay                                                                                                                                                                                                                                    |
-| **Rulesets**          | The Integration, Preview, Release, Experimental and Release tags rulesets, created where missing and corrected where they differ                                                                                                                                                                                                                                         |
+| **Rulesets**          | The Integration, Preview, Release, Experimental and Release tags rulesets, created where missing and corrected where they differ. Integration requires a branch to be up to date with its base, so two pull requests that pass apart can't break it together; Preview and Release don't, since a promotion's merge commit never reaches the branch it came from          |
 
 Some values come from the repository itself:
 
@@ -276,9 +276,10 @@ The run changes only what the standards set, and reports what it finds beside it
 - **Except what Branch Protection rules out.** A run removes linear history from any ruleset,
   since it refuses promotions' merge commits; code scanning from the Preview and Release rulesets,
   since a missing analysis would hold a promotion or a hotfix; and any rule but deletion from the
-  Experimental ruleset, since the Integration ruleset holds `Experimental` to pull requests. It also resets each ruleset's bypass list and the branches it targets, which
-  the standard fixes: the repository admin role bypasses the Integration and Release tags rulesets,
-  and nothing bypasses the others.
+  Experimental ruleset, since the Integration ruleset holds `Experimental` to pull requests. It
+  also resets each ruleset's bypass list and the branches it targets, which the standard fixes: the
+  repository admin role bypasses the Release tags ruleset, and nothing bypasses the others, so no
+  direct push skips their rules.
 - **New rulesets are listed with a reminder** that they require signed commits, so the owner checks
   that every bot opening pull requests in the repository makes Verified commits first.
 - **Classic branch protection is reported, never deleted.** Convert it to a ruleset, then delete

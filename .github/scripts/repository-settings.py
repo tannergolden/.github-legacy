@@ -33,7 +33,7 @@ REPOSITORIES = [
 SUMMARY = os.environ.get("GITHUB_STEP_SUMMARY", os.devnull)
 
 ACTIONS_APP = 15368  # GitHub Actions, the source every required check must name
-ADMIN_ROLE = 5  # the repository admin role, the bypass of the integration and tag rulesets
+ADMIN_ROLE = 5  # the repository admin role, the bypass of the tag ruleset
 RETENTION_DAYS = 90  # GitHub's default window for checks, runs, statuses, artifacts and logs
 # The shared checks a ruleset requires, as each shared workflow's jobs: every one that judges a
 # change, none that only labels it, since one workflow can hold both.
@@ -67,7 +67,9 @@ MERGE = {
     "merge_commit_title": "PR_TITLE",
     "merge_commit_message": "BLANK",
     "allow_rebase_merge": False,
-    "allow_update_branch": True,
+    # Off: its merge writes a "Merge branch ..." commit that Conventional Commits refuses, so a
+    # branch is brought up to date by a signed rebase instead.
+    "allow_update_branch": False,
     "allow_auto_merge": True,
     "delete_branch_on_merge": True,
     "web_commit_signoff_required": True,
@@ -1180,13 +1182,15 @@ def pull_request_rule(methods, maintainers, existing=None):
     }
 
 
-def checks_rule(checks):
+def checks_rule(checks, strict):
     return {
         "type": "required_status_checks",
         "parameters": {
-            # No ruleset requires a branch to be up to date: the required checks judge only what a
-            # pull request brings, and each push to a long-lived branch checks the merged result.
-            "strict_required_status_checks_policy": False,
+            # Integration requires a branch to be up to date, so each pull request is checked
+            # against the base it merges into, and two that pass apart cannot break it together:
+            # the fix then lands on the pull request itself. Preview and Release do not, since a
+            # promotion's merge commit never reaches the branch it came from.
+            "strict_required_status_checks_policy": strict,
             "do_not_enforce_on_create": False,
             "required_status_checks": [
                 {"context": c, "integration_id": ACTIONS_APP} for c in checks
@@ -1208,17 +1212,17 @@ def desired_rulesets(checks, maintainers, codeql):
             "rules": rules,
         }
 
-    def held(methods):
+    def held(methods, strict=False):
         rules = [pull_request_rule(methods, maintainers)]
         if checks:
-            rules.append(checks_rule(checks))
+            rules.append(checks_rule(checks, strict))
         return rules + [
             {"type": "required_signatures"},
             {"type": "non_fast_forward"},
             {"type": "deletion"},
         ]
 
-    integration = held(["squash", "merge"])
+    integration = held(["squash", "merge"], strict=True)
     if codeql:
         integration.insert(
             2,
@@ -1245,8 +1249,9 @@ def desired_rulesets(checks, maintainers, codeql):
             "Integration",
             # Every branch topic branches merge into: Experimental takes spikes by pull request too.
             ["~DEFAULT_BRANCH", "refs/heads/Development", "refs/heads/Experimental"],
+            # Nobody bypasses it, the owner included: no direct push skips its rules. A job done
+            # outside a pull request, such as moving the default branch, disables it for the change.
             integration,
-            [admin],
         ),
         branch("Preview", ["refs/heads/Preview"], held(["merge"])),
         branch("Release", ["refs/heads/Release"], held(["merge", "squash"])),

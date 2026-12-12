@@ -54,24 +54,26 @@ class RulesetsInLine(unittest.TestCase):
             types = {rule["type"] for rule in ruleset["rules"]}
             self.assertNotIn("required_status_checks", types, ruleset["name"])
 
-    def test_no_ruleset_requires_a_branch_to_be_up_to_date(self):
+    def test_only_integration_requires_a_branch_to_be_up_to_date(self):
+        # Two topic pull requests that pass apart can break Development together, so Integration
+        # checks each against the base it merges into. A promotion's merge commit never reaches
+        # the branch it came from, so Preview and Release cannot ask the same.
         wanted = self.m.desired_rulesets(["secret-scan / Gitleaks"], 1, True)
-        rules = [
-            (ruleset["name"], rule)
+        strict = {
+            ruleset["name"]: rule["parameters"]["strict_required_status_checks_policy"]
             for ruleset in wanted
             for rule in ruleset["rules"]
             if rule["type"] == "required_status_checks"
-        ]
-        self.assertEqual([name for name, _ in rules], ["Integration", "Preview", "Release"])
-        for name, rule in rules:
-            self.assertFalse(rule["parameters"]["strict_required_status_checks_policy"], name)
-        integration = by_name(wanted)["Integration"]
-        saved = copy.deepcopy(integration)
-        for rule in saved["rules"]:
-            if rule["type"] == "required_status_checks":
-                rule["parameters"]["strict_required_status_checks_policy"] = True
-        merged = self.m.merge_ruleset(saved, integration)
-        self.assertEqual(merged, integration)
+        }
+        self.assertEqual(strict, {"Integration": True, "Preview": False, "Release": False})
+        for name, saved_strict in (("Integration", False), ("Preview", True)):
+            with self.subTest(name):
+                want = by_name(wanted)[name]
+                saved = copy.deepcopy(want)
+                for rule in saved["rules"]:
+                    if rule["type"] == "required_status_checks":
+                        rule["parameters"]["strict_required_status_checks_policy"] = saved_strict
+                self.assertEqual(self.m.merge_ruleset(saved, want), want)
 
     def test_unreadable_rulesets_are_a_note_not_a_change(self):
         routes = base_routes()
@@ -88,13 +90,13 @@ class ReleaseTags(unittest.TestCase):
     def setUp(self):
         self.m = load()
 
-    def test_only_the_admin_role_bypasses_the_tag_and_integration_rulesets(self):
+    def test_only_the_admin_role_bypasses_the_tag_ruleset(self):
         admin = [{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}]
         bypass = {r["name"]: r["bypass_actors"] for r in self.m.desired_rulesets([], 1, True)}
         self.assertEqual(
             bypass,
             {
-                "Integration": admin,
+                "Integration": [],
                 "Preview": [],
                 "Release": [],
                 "Experimental": [],
