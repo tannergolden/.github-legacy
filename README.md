@@ -39,7 +39,7 @@ The [standards](https://github.com/tannergolden/standards) set the rules, and th
 carries out the ones every repository shares. The [docs](docs/README.md) explain how.
 
 Every repository on this account runs its own forum in its Discussions, where the defaults send
-questions and ideas and each release starts a discussion.
+questions and ideas and each full release starts a discussion.
 
 ---
 
@@ -68,7 +68,7 @@ Keep these true, or the defaults send people somewhere that doesn't work:
   can call only public workflows.
 - **Discussions stay on in every repository**, with the Announcements, General, Ideas and Q&A
   categories the forms are named after, since the defaults send questions, ideas and some bug
-  reports to them, and each release starts a discussion in Announcements. GitHub also starts a
+  reports to them, and each full release starts a discussion in Announcements. GitHub also starts a
   repository with Show and tell, which no form serves, so delete it by hand.
 - **Private vulnerability reporting stays on here**, since the security policy sends reports here
   if a repository doesn't take them.

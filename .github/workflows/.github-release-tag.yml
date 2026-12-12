@@ -1,8 +1,8 @@
 name: 🏷️ Release Tag
 
 # Checks each version tag against Semantic Versioning and drafts its release, and starts a
-# discussion for each release once it is published. Callers pin a release, so each one is checked
-# before anyone can use it.
+# discussion for each full release once it is published, but not for a pre-release. Callers pin a
+# release, so each one is checked before anyone can use it.
 
 on:
   push:
