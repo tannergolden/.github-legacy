@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 from fake_api import needs_yq
-from test_workflows import Context, runs
+from test_workflows import Context, read, runs
 
 WORKFLOW = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "release.yml"
 STEP = "Start the release's discussion"
@@ -109,6 +109,8 @@ class Discussion(unittest.TestCase):
         self.assertIn(
             "No discussion started for v1.2.0 in 'Announcements': HTTP 404 Not Found", warning
         )
+        # GitHub blames the category name for a missing permission, so the warning names both.
+        self.assertIn("the category exists and the calling job grants discussions: write", warning)
         self.assertEqual(self.summary.read_text(), "")
 
     def test_a_missing_tag_warns_without_patching(self):
@@ -185,3 +187,15 @@ class WhenItRuns(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@needs_yq
+class Permissions(unittest.TestCase):
+    def test_the_job_and_its_caller_can_start_a_discussion(self):
+        # Without discussions: write, GitHub answers 404 and blames the category name.
+        callers = WORKFLOW.parent / ".github-release-tag.yml"
+        for path, job in ((WORKFLOW, "release"), (callers, "release")):
+            with self.subTest(path=path.name):
+                granted = read(path)["jobs"][job]["permissions"]
+                self.assertEqual(granted.get("discussions"), "write", granted)
+                self.assertEqual(granted.get("contents"), "write", granted)

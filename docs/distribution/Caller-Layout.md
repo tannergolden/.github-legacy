@@ -431,6 +431,7 @@ jobs:
     permissions:
       actions: read # find the commit of the release workflow, to run its script
       contents: write # draft the release, fill in its notes, or link its discussion
+      discussions: write # start the release's discussion
       pull-requests: read # read the semver label of each pull request the release holds
     uses: tannergolden/.github/.github/workflows/release.yml@<release-commit> # <version>
     with:

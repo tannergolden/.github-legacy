@@ -81,6 +81,7 @@ jobs:
     permissions:
       actions: read # find the commit this workflow runs from, to run its script
       contents: write # create the draft release
+      discussions: write # start the release's discussion
       pull-requests: read # read the semver label of each pull request the release holds
     outputs:
       version: ${{ steps.verify.outputs.version }}
@@ -226,8 +227,8 @@ jobs:
           warn() {
             local why="${1//$'\n'/ }"
             echo "::warning title=Release discussion::No discussion started for ${TAG} in" \
-              "'${CATEGORY}': ${why}. Check that Discussions is on and the category exists, then" \
-              "link one from the release's edit page."
+              "'${CATEGORY}': ${why}. Check that Discussions is on, the category exists and the" \
+              "calling job grants discussions: write, then link one from the release's edit page."
             exit 0
           }
           id="${RELEASE_ID}"

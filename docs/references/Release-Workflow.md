@@ -31,9 +31,9 @@ assets: a job that does goes after it in the caller, with `needs: release` and
 `if: github.event_name == 'push'`, so it runs only once the tag passes, and not again when the
 release is published.
 
-| Check name          | Acts on                            | Calling job grants                                        |
-| :------------------ | :--------------------------------- | :-------------------------------------------------------- |
-| `release / Release` | A tag push, or a release published | `actions: read`, `contents: write`, `pull-requests: read` |
+| Check name          | Acts on                            | Calling job grants                                                              |
+| :------------------ | :--------------------------------- | :------------------------------------------------------------------------------ |
+| `release / Release` | A tag push, or a release published | `actions: read`, `contents: write`, `discussions: write`, `pull-requests: read` |
 
 ---
 
@@ -100,9 +100,12 @@ draft that names a category is published. So the caller also runs this workflow 
 published, and that run only links the discussion. A release published at once, with `draft` off,
 gets its discussion in the same run, since a release this run's token publishes starts no new run.
 
-GitHub links a discussion once, so a release whose discussion was started by hand keeps it. A link
+GitHub links a discussion once, so a release whose discussion was started by hand keeps it. Starting
+one takes `discussions: write` as well as `contents: write`, so the calling job grants both.
+Without it, GitHub answers 404 and blames the category name, even when the category exists. A link
 that fails warns and passes, since the release is already out: the warning says to check that
-Discussions is on and the category exists. An empty category starts none.
+Discussions is on, the category exists and the calling job grants `discussions: write`. An empty
+category starts none.
 
 ---
 
