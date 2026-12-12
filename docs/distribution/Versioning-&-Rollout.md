@@ -122,6 +122,10 @@ When the check flags a change that breaks no caller, such as renaming a job no r
 yet, add a line to the pull request's description that starts with `Not breaking:` and gives the
 reason. The run passes and lists what it let through, so the reason stays on the record.
 
+A promotion or the back-merge is not judged again. Each change it carries was judged on the topic
+pull request that brought it, and a promotion has no branch of its own to take a fix, so the check
+runs the copy of its script the promotion carries, lists those changes in the run and passes.
+
 ---
 
 ## 🛟 Support And Deprecation

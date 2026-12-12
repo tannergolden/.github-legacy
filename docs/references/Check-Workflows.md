@@ -45,7 +45,8 @@ permission its jobs need.
 > [!NOTE]
 > Workflow Lint and Prose Lint read the repository's own tool settings from the commit they check,
 > so a pull request can loosen its own lint, as it can edit its own caller. Only Secret Scan reads
-> its settings from the base commit. Review covers the rest.
+> its settings from the base commit, and a promotion reads them from what it carries. Review covers
+> the rest.
 
 ---
 
@@ -57,13 +58,17 @@ Scans the commits an event adds for credentials with Gitleaks, for
 [Security & Secrets][security]: a pull request's commits, a push's new commits, or the whole history
 on a schedule or with `scan-full-history`. It refuses a repository that is not SHA-256. For a pull
 request it takes `.gitleaks.toml` and `.gitleaksignore` from the base commit, and it ignores
-`gitleaks:allow` comments, so a change cannot excuse its own secret. A finding fails the check and
-names the file, line and commit, never the secret.
+`gitleaks:allow` comments, so a change cannot excuse its own secret. A promotion or the back-merge,
+from one of the `long-lived-branches` in the same repository, takes them from its merge instead:
+they came only through topic pull requests already judged, and the base's copy changes only through
+that pull request, so a fault in it could never be fixed. A finding fails the check and names the
+file, line and commit, never the secret.
 
-| Input               | Default | Sets                                                                      |
-| :------------------ | :------ | :------------------------------------------------------------------------ |
-| `config-path`       | Empty   | A Gitleaks configuration file; empty uses `.gitleaks.toml` when it exists |
-| `scan-full-history` | `false` | Scan every commit on every branch and tag, whatever the event             |
+| Input                 | Default                                       | Sets                                                                              |
+| :-------------------- | :-------------------------------------------- | :-------------------------------------------------------------------------------- |
+| `config-path`         | Empty                                         | A Gitleaks configuration file; empty uses `.gitleaks.toml` when it exists         |
+| `scan-full-history`   | `false`                                       | Scan every commit on every branch and tag, whatever the event                     |
+| `long-lived-branches` | `Experimental, Development, Preview, Release` | The branches whose pull requests are promotions, or the back-merge, read as above |
 
 Output: `leaks-found`, the number of findings.
 

@@ -126,16 +126,30 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           TITLE: ${{ github.event.pull_request.title }}
           BODY: ${{ github.event.pull_request.body }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          REPOSITORY: ${{ github.repository }}
+          LONG_LIVED: Experimental, Development, Preview, Release
         run: |
           set -euo pipefail
-          # The base's copy of the script judges the change, so editing the script cannot loosen
-          # the check on the same pull request; editing this step could, and shows in the diff.
-          # Only a base without the script, before the check first merges, runs the head's.
+          # A topic pull request is judged by the base's copy of the script, so editing the script
+          # cannot loosen the check on the same pull request; editing this step could, and shows in
+          # the diff. Only a base without the script, before the check first merges, runs the head's.
+          # A promotion or the back-merge, from a long-lived branch of this repository, runs the
+          # copy it carries, which passes it: each change in it was judged on its topic pull
+          # request, and the base's copy changes only through this pull request, so a fault in that
+          # copy could never be fixed. Branch names hold no spaces, so the list drops its spaces.
+          promotion=false
+          if [ "$HEAD_REPOSITORY" = "$REPOSITORY" ] \
+            && [[ ",${LONG_LIVED// /}," == *",${HEAD_REF},"* ]]; then
+            promotion=true
+          fi
           script="${RUNNER_TEMP}/workflow-interface.py"
-          if ! git show "${BASE}:.github/scripts/workflow-interface.py" > "$script" 2> /dev/null; then
+          if [ "$promotion" = true ] \
+            || ! git show "${BASE}:.github/scripts/workflow-interface.py" > "$script" 2> /dev/null; then
             cp .github/scripts/workflow-interface.py "$script"
           fi
-          python3 -I "$script"
+          PROMOTION="$promotion" python3 -I "$script"
 
       - name: Lint and format-check the Python
         # Runs after a failed interface check too, so one run reports both.
