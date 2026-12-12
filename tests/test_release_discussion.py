@@ -61,8 +61,9 @@ class Discussion(unittest.TestCase):
         self.summary = Path(self.dir.name, "summary.md")
         self.path = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
 
-    def run_step(self, release_id="", patch="", tag_id=""):
-        """The step's exit code and output, and each gh call it made."""
+    def run_step(self, release_id="", patch="", tag_id="", tag="v1.2.0", prerelease=None):
+        """The step's exit code and output, and each gh call it made. prerelease is the release
+        event's flag, left out as on a tag push."""
         self.log.write_text("")
         self.summary.write_text("")
         env = {
@@ -74,9 +75,11 @@ class Discussion(unittest.TestCase):
             "GH_TOKEN": "unused",
             "REPOSITORY": "owner/repo",
             "RELEASE_ID": release_id,
-            "TAG": "v1.2.0",
+            "TAG": tag,
             "CATEGORY": "Announcements",
         }
+        if prerelease is not None:
+            env["PRERELEASE"] = prerelease
         done = subprocess.run(
             ["bash", "-e", "-c", step()["run"]], env=env, capture_output=True, text=True
         )
@@ -113,6 +116,39 @@ class Discussion(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("::warning", out)
         self.assertEqual(len(calls), 1, calls)
+
+    def test_a_published_pre_release_starts_none(self):
+        code, out, calls = self.run_step(release_id="41", tag="v1.2.0-rc.1", prerelease="true")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(calls, [])
+        self.assertIn("v1.2.0-rc.1 is a pre-release, so it starts no discussion", out)
+        self.assertNotIn("::warning", out)
+        self.assertEqual(self.summary.read_text(), "")
+
+    def test_a_pre_release_published_at_once_starts_none(self):
+        # A tag push carries no release flag, so the tag's version decides, as it does in the
+        # step that marks the release a pre-release.
+        code, out, calls = self.run_step(tag_id="52", tag="v1.2.0-rc.1")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(calls, [])
+        self.assertIn("is a pre-release", out)
+
+    def test_the_release_flag_decides_over_the_tag(self):
+        # An owner can mark a release a pre-release, or not, whatever its tag says.
+        _, _, calls = self.run_step(release_id="41", tag="v1.2.0", prerelease="true")
+        self.assertEqual(calls, [])
+        _, out, calls = self.run_step(
+            release_id="41", tag="v1.2.0-rc.1", prerelease="false", patch="https://x/d/8"
+        )
+        self.assertEqual(len(calls), 1, out)
+
+    def test_a_hyphen_in_build_metadata_is_still_a_full_release(self):
+        code, out, calls = self.run_step(
+            tag_id="52", tag="v1.2.0+build-7", patch="https://x/discussions/9"
+        )
+        self.assertEqual(code, 0, out)
+        self.assertEqual(len(calls), 2, calls)
+        self.assertNotIn("pre-release", out)
 
     def test_no_link_back_warns(self):
         code, out, _ = self.run_step(release_id="41", patch="")

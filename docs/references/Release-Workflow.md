@@ -91,8 +91,11 @@ merges.
 
 ## 💬 What It Links
 
-Each release starts a discussion in the `release-discussion-category`, Announcements by default, so
-callers can ask about it in one place. A draft can't hold one: GitHub starts no discussion when a
+Each full release starts a discussion in the `release-discussion-category`, Announcements by
+default, so callers can ask about it in one place. A pre-release starts none, since a candidate is
+there to be validated, not announced: the release's own pre-release flag decides when it is
+published, so one the owner unmarks gets its discussion, and the tag's version decides for a
+release published at once, as it does when the run marks the release. A draft can't hold one: GitHub starts no discussion when a
 draft that names a category is published. So the caller also runs this workflow when a release is
 published, and that run only links the discussion. A release published at once, with `draft` off,
 gets its discussion in the same run, since a release this run's token publishes starts no new run.
@@ -105,14 +108,14 @@ Discussions is on and the category exists. An empty category starts none.
 
 ## 🔧 Inputs And Outputs
 
-| Input                         | Default            | Sets                                                                                      |
-| :---------------------------- | :----------------- | :---------------------------------------------------------------------------------------- |
-| `release-branch`              | The default branch | The branch every release tag must sit on                                                  |
-| `prerelease-branch`           | The release branch | The branch every pre-release tag must sit on                                              |
-| `require-signed-tag`          | `true`             | Refuse a tag that is lightweight, unsigned or not Verified                                |
-| `allow-prerelease`            | `true`             | Accept a pre-release version, and mark its release as one                                 |
-| `draft`                       | `true`             | Leave the release as a draft; false publishes it at once                                  |
-| `release-discussion-category` | `Announcements`    | The Discussions category each published release starts a discussion in; empty starts none |
+| Input                         | Default            | Sets                                                                                                                        |
+| :---------------------------- | :----------------- | :-------------------------------------------------------------------------------------------------------------------------- |
+| `release-branch`              | The default branch | The branch every release tag must sit on                                                                                    |
+| `prerelease-branch`           | The release branch | The branch every pre-release tag must sit on                                                                                |
+| `require-signed-tag`          | `true`             | Refuse a tag that is lightweight, unsigned or not Verified                                                                  |
+| `allow-prerelease`            | `true`             | Accept a pre-release version, and mark its release as one                                                                   |
+| `draft`                       | `true`             | Leave the release as a draft; false publishes it at once                                                                    |
+| `release-discussion-category` | `Announcements`    | The Discussions category each published full release starts a discussion in; a pre-release or an empty category starts none |
 
 | Output         | Holds                                                       |
 | :------------- | :---------------------------------------------------------- |
