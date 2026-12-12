@@ -35,6 +35,13 @@ on:
         type: boolean
         required: false
         default: false
+      long-lived-branches:
+        description: >-
+          Comma-separated branches whose pull requests are promotions, or the back-merge. Their
+          secret scan reads the configuration the pull request carries, not the base's.
+        type: string
+        required: false
+        default: Experimental, Development, Preview, Release
       zizmor-persona:
         description: >-
           How strict zizmor is: regular (few false positives), pedantic (also code smells) or
@@ -133,6 +140,10 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          REPOSITORY: ${{ github.repository }}
+          LONG_LIVED: ${{ inputs.long-lived-branches }}
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.event.after }}
         run: |
@@ -149,12 +160,20 @@ jobs:
 
           # Gitleaks reads a .gitleaks.toml and a .gitleaksignore it finds in the directory it scans
           # or runs from. So it runs from an empty directory against .git, and always gets the
-          # configuration and ignore file chosen here: those of the base commit for a pull request,
-          # which must not weaken its own scan, and those of the checked-out tree otherwise.
+          # configuration and ignore file chosen here: those of the base commit for a topic pull
+          # request, which must not weaken its own scan, and those of the checked-out tree otherwise.
+          # A promotion or the back-merge, from a long-lived branch of this repository, checks out
+          # its merge, whose configuration came only through topic pull requests already judged;
+          # the base's changes only through this pull request, so a fault in it could never be
+          # fixed. Branch names hold no spaces, so the list is matched with its spaces removed.
           config="${CONFIG_PATH:-.gitleaks.toml}"
           source_ref=""
           if [ "$EVENT" = pull_request ]; then
             source_ref="$BASE_SHA"
+            if [ "$HEAD_REPOSITORY" = "$REPOSITORY" ] \
+              && [[ ",${LONG_LIVED// /}," == *",${HEAD_REF},"* ]]; then
+              source_ref=""
+            fi
           fi
           if [ -n "$source_ref" ]; then
             if git cat-file -e "${source_ref}:${config}" 2>/dev/null; then

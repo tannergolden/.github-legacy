@@ -10,6 +10,10 @@ Pull Request Labels turns into 'semver: major'. A line in the description that s
 'Not breaking:' and gives a reason passes a change the check would flag, such as renaming a job no
 caller requires, and the run lists what it passed.
 
+A promotion, or the back-merge, runs with PROMOTION=true. It carries only changes that topic pull
+requests brought, and each was judged when it merged, so the run lists them and passes: judging
+them again would fail a pull request that has no branch of its own to take a fix.
+
 Reads the workflow files with git and the yq GitHub's runners carry; calls no API.
 """
 
@@ -187,6 +191,7 @@ def main():
     title = os.environ.get("TITLE", "")
     body = os.environ.get("BODY", "").replace("\r\n", "\n")
     folder = os.environ.get("WORKFLOWS", ".github/workflows")
+    promotion = os.environ.get("PROMOTION") == "true"
     found = changes(base, folder)
     breaking = [(path, b) for path, (items, _) in found.items() for b in items]
     for path, (_, notes) in found.items():
@@ -196,6 +201,9 @@ def main():
     if not breaking:
         print("No reusable workflow changed in a way that could break a caller.")
         summary.append("No change could break a caller.")
+    elif promotion:
+        print("A promotion: each change was judged on the topic pull request that brought it:")
+        summary.append("A promotion, each change judged on the topic pull request that brought it:")
     elif declared(title, body):
         print("The pull request says it is breaking, so these changes are expected:")
         summary.append("Breaking, as the pull request says:")
@@ -211,7 +219,8 @@ def main():
         print(f"- {path}: {item}")
     with open(os.environ.get("GITHUB_STEP_SUMMARY", os.devnull), "a", encoding="utf-8") as out:
         out.write("\n".join(summary) + "\n")
-    if breaking and not declared(title, body) and not NOT_BREAKING.search(body or ""):
+    passed = promotion or declared(title, body) or NOT_BREAKING.search(body or "")
+    if breaking and not passed:
         for path, item in breaking:
             print(f"::error file={path},title=Workflow interface::{item}")
         print(

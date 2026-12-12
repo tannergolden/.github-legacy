@@ -197,10 +197,16 @@ class Repository(unittest.TestCase):
         self.git("commit", "-q", "-m", "chore: 🔧 change")
         return self.git("rev-parse", "HEAD").strip()
 
-    def run_main(self, base, title="ci(x): 👷 change", body=""):
+    def run_main(self, base, title="ci(x): 👷 change", body="", promotion="false"):
         summary = self.path.parent / (self.path.name + "-summary.md")
         self.addCleanup(summary.unlink, missing_ok=True)
-        env = {"BASE": base, "TITLE": title, "BODY": body, "GITHUB_STEP_SUMMARY": str(summary)}
+        env = {
+            "BASE": base,
+            "TITLE": title,
+            "BODY": body,
+            "PROMOTION": promotion,
+            "GITHUB_STEP_SUMMARY": str(summary),
+        }
         stdout = io.StringIO()
         cwd = os.getcwd()
         os.chdir(self.path)
@@ -252,6 +258,21 @@ class Repository(unittest.TestCase):
         code, log = self.run_main(base, body="Why.\r\n\r\nNot breaking: no caller requires it.\r\n")
         self.assertEqual(code, 0, log)
         self.assertIn("Passed as not breaking: no caller requires it.\n", log)
+
+    def test_a_promotion_lists_what_it_carries_and_passes(self):
+        # Each change was judged on the topic pull request that brought it, and a promotion has
+        # no branch of its own to take a fix, so it is not judged again.
+        self.write("shared.yml", self.reusable())
+        base = self.commit()
+        self.write("shared.yml", self.reusable(job="Checks"))
+        title = "chore(promotion): 🚀 promote Development to Preview"
+        code, log = self.run_main(base, title=title, promotion="true")
+        self.assertEqual(code, 0, log)
+        self.assertIn("A promotion: each change was judged on the topic pull request", log)
+        self.assertIn("job 'Check' is removed or renamed", log)
+        self.assertNotIn("::error", log)
+        code, log = self.run_main(base, title=title)
+        self.assertEqual(code, 1, log)
 
     def test_an_added_optional_input_passes_and_a_removed_workflow_fails(self):
         self.write("shared.yml", self.reusable())
